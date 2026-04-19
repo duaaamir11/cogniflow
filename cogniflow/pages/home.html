@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Home</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+
+<!-- Interrupt overlay -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="document.getElementById('interrupt-overlay').classList.remove('active')">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="document.getElementById('interrupt-overlay').classList.remove('active')">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user">
+      <div class="nav-avatar" id="nav-avatar">?</div>
+      <span id="nav-name">…</span>
+    </div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link active" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1 id="home-greeting">Good morning 👋</h1>
+      <p id="home-sub">Here's how your focus is tracking</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon">🔥</div>
+        <div class="stat-value" id="home-streak">0</div>
+        <div class="stat-label">Day Streak</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">⭐</div>
+        <div class="stat-value" id="home-focus">—</div>
+        <div class="stat-label">Avg Focus Score</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">📚</div>
+        <div class="stat-value" id="home-hours">0h</div>
+        <div class="stat-label">Total Study Time</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-value" id="home-xp">0</div>
+        <div class="stat-label">Total XP</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Today's goal -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <span class="card-title" style="margin:0;">Today's Study Goal</span>
+          <span id="goal-text" style="font-size:13px;font-weight:700;color:var(--primary);">0h / 4h</span>
+        </div>
+        <div class="progress-bar" style="margin-bottom:8px;">
+          <div class="progress-fill primary" id="goal-bar" style="width:0%;"></div>
+        </div>
+        <p style="font-size:12px;color:var(--text-muted);text-align:right;" id="goal-remaining">Log a session to start tracking</p>
+        <div style="display:flex;gap:10px;margin-top:18px;">
+          <a href="session.html" class="btn btn-primary btn-sm" style="flex:1;justify-content:center;">▶ Start Session</a>
+          <a href="log.html"     class="btn btn-ghost  btn-sm">✏️ Log Session</a>
+        </div>
+      </div>
+
+      <!-- Motivational quote -->
+      <div class="card" style="background:var(--primary-xl);border-left:4px solid var(--primary);">
+        <div style="font-size:11px;font-weight:700;color:var(--primary);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:12px;">Daily Motivation</div>
+        <p style="font-size:16px;font-style:italic;color:var(--text);line-height:1.6;" id="quote-text">"The secret of getting ahead is getting started."</p>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:8px;" id="quote-author">— Mark Twain</p>
+      </div>
+    </div>
+
+    <!-- Recent sessions -->
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span class="card-title" style="margin:0;">Recent Sessions</span>
+        <a href="dashboard.html" class="btn btn-ghost btn-sm">View All →</a>
+      </div>
+      <div id="recent-sessions"><div class="spinner"></div></div>
+    </div>
+  </main>
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script>
+var SUBJ_COLORS = {'Data Analytics':'#1F4E79','Business Computing':'#2E75B6','Project Work':'#70AD47','Statistics':'#E8A838','Revision':'#C9A84C'};
+var QUOTES = [
+  { q:'"The secret of getting ahead is getting started."',                   a:'— Mark Twain' },
+  { q:'"Focus is not about saying yes to everything."',                      a:'— Steve Jobs' },
+  { q:'"Discipline is choosing what you want most over what you want now."', a:'— Abraham Lincoln' },
+  { q:'"Small consistent steps create extraordinary results."',              a:'— CogniFlow' },
+  { q:'"Don\'t watch the clock; do what it does. Keep going."',             a:'— Sam Levenson' },
+];
+var FOCUS_QUOTES = [
+  { q:'"Every time you resist a distraction, you strengthen your focus."', a:'— CogniFlow' },
+  { q:'"Your goals are still here waiting for you."',                      a:'— CogniFlow' },
+  { q:'"Put your phone down. Your future self will thank you."',           a:'— CogniFlow' },
+];
+
+// Rotate daily quote
+var q = QUOTES[new Date().getDay() % QUOTES.length];
+document.getElementById('quote-text').textContent   = q.q;
+document.getElementById('quote-author').textContent = q.a;
+
+// Interrupt
+
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+requireAuth(function(user) {
+  hydrateNavFromFirestore(user).then(function(snap) {
+    var ud   = snap && snap.exists ? snap.data() : {};
+    var name = ud.name || user.email.split('@')[0] || 'Student';
+
+    document.getElementById('home-greeting').textContent = getGreeting() + ', ' + name + ' 👋';
+    document.getElementById('home-sub').textContent      = "Here's how your focus is tracking today";
+    document.getElementById('home-streak').textContent   = ud.streakDays || 0;
+    document.getElementById('home-xp').textContent       = (ud.totalXP || 0) + ' XP';
+
+    var goalH = ud.studyGoalHours || 4;
+
+    ensureDemoSessions(user.uid).then(function() {
+      return fetchSessionsNewestFirst(user.uid);
+    }).then(function(sessions) {
+
+        if (sessions.length) {
+          var totalH = (sessions.reduce(function(s,x){return s+x.duration;},0)/60).toFixed(1);
+          var avgF   = (sessions.reduce(function(s,x){return s+x.focusScore;},0)/sessions.length).toFixed(1);
+          document.getElementById('home-focus').textContent = avgF + '/5';
+          document.getElementById('home-hours').textContent = totalH + 'h';
+
+          // Today's progress
+          var todayStr = new Date().toDateString();
+          var todayMin = sessions.filter(function(s) {
+            var d = cfTimestampToDate(s.timestamp);
+            return d && d.toDateString() === todayStr;
+          }).reduce(function(sum,s){return sum+s.duration;},0);
+
+          var pct = Math.min(Math.round(todayMin/goalH/60*100),100);
+          document.getElementById('goal-text').textContent      = (todayMin/60).toFixed(1)+'h / '+goalH+'h';
+          document.getElementById('goal-bar').style.width       = pct+'%';
+          document.getElementById('goal-remaining').textContent = pct>=100 ? '🎉 Daily goal reached!' : Math.round(100-pct)+'% remaining';
+
+          // Recent sessions
+          var recentHtml = sessions.slice(0,5).map(function(s) {
+            var col = SUBJ_COLORS[s.subject] || '#94A3B8';
+            var stars = [1,2,3,4,5].map(function(i){return i<=s.focusScore?'⭐':'☆';}).join('');
+            return '<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-light);">' +
+              '<div style="width:10px;height:10px;border-radius:50%;background:'+col+';flex-shrink:0;"></div>' +
+              '<div style="flex:1;"><p style="font-size:14px;font-weight:600;">' + s.subject + '</p>' +
+              '<p style="font-size:12px;color:var(--text-muted);">' + s.duration + ' min · ' + (s.dayOfWeek||'') + '</p></div>' +
+              '<div style="font-size:12px;">' + stars + '</div></div>';
+          }).join('');
+          document.getElementById('recent-sessions').innerHTML = recentHtml || '<p style="color:var(--text-muted);font-size:13px;padding:12px 0;">No sessions yet.</p>';
+        } else {
+          document.getElementById('goal-text').textContent = '0h / ' + goalH + 'h';
+          document.getElementById('recent-sessions').innerHTML =
+            '<div class="empty-state" style="padding:24px;"><span class="empty-icon">📝</span>' +
+            '<p class="empty-text">No sessions yet. <a href="session.html" style="color:var(--primary);font-weight:600;">Start your first session →</a></p></div>';
+        }
+    }).catch(function(e) {
+      console.error(e);
+      showToast('Could not load session list.', 'error');
+    });
+  });
+});
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Getting Started</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    body { background:linear-gradient(135deg,#143352 0%,#1F4E79 60%,#2E75B6 100%); min-height:100vh; display:flex; flex-direction:column; }
+    .ob-header { padding:20px 32px; display:flex; align-items:center; gap:16px; }
+    .ob-prog-bar  { flex:1; height:6px; background:rgba(255,255,255,0.2); border-radius:999px; overflow:hidden; }
+    .ob-prog-fill { height:100%; background:white; border-radius:999px; transition:width 0.4s ease; }
+    .ob-step-lbl  { font-size:13px; color:rgba(255,255,255,0.8); font-weight:600; white-space:nowrap; }
+    .ob-body { flex:1; display:flex; align-items:center; justify-content:center; padding:24px; }
+    .ob-card { background:white; border-radius:28px; padding:40px; width:100%; max-width:580px; box-shadow:0 20px 60px rgba(0,0,0,0.25); animation:fadeUp 0.4s ease; }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)} }
+    .ob-q   { font-family:'DM Serif Display',serif; font-size:24px; margin-bottom:6px; color:#1a1a2e; line-height:1.3; }
+    .ob-sub { font-size:14px; color:#94A3B8; margin-bottom:24px; }
+    .ob-nav { display:flex; gap:10px; margin-top:28px; }
+    .ob-dots { display:flex; gap:6px; justify-content:center; margin-bottom:28px; }
+    .ob-dot  { width:8px; height:8px; border-radius:50%; background:rgba(31,78,121,0.2); transition:all 0.3s; }
+    .ob-dot.active { background:#1F4E79; width:24px; border-radius:4px; }
+    .ob-dot.done   { background:#70AD47; }
+  </style>
+</head>
+<body>
+  <div class="ob-header">
+    <img src="../images/CFlogo.png" alt="" style="width:32px;height:32px;object-fit:contain;" onerror="this.style.display='none'">
+    <span style="font-family:'DM Serif Display',serif;font-size:20px;color:white;">CogniFlow</span>
+    <div class="ob-prog-bar"><div class="ob-prog-fill" id="ob-fill" style="width:20%"></div></div>
+    <span class="ob-step-lbl" id="ob-step-lbl">Step 1 of 5</span>
+  </div>
+  <div class="ob-body">
+    <div class="ob-card" id="ob-card"><div class="spinner"></div></div>
+  </div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script>
+var uid  = null;
+var step = 0;
+var answers = {};
+
+var STEPS = [
+  {
+    q: "What's your main study goal?",
+    sub: "This helps us personalise your insights and recommendations.",
+    key: 'studyGoal', type: 'single',
+    options: [
+      { icon:'📈', label:'Improve my grades' },
+      { icon:'⏱️', label:'Study more consistently' },
+      { icon:'😌', label:'Reduce stress & anxiety' },
+      { icon:'🎓', label:'Prepare for exams' }
+    ]
+  },
+  {
+    q: 'When do you struggle to focus the most?',
+    sub: 'This helps us understand your daily rhythm and when to schedule deep work.',
+    key: 'focusStruggleTime', type: 'single',
+    options: [
+      { icon:'🌅', label:'Morning (before noon)' },
+      { icon:'☀️', label:'Afternoon (12–5pm)' },
+      { icon:'🌙', label:'Evening (5–9pm)' },
+      { icon:'🦉', label:'Night (after 9pm)' }
+    ]
+  },
+  {
+    q: 'How long can you comfortably focus right now?',
+    sub: "We'll use this to suggest the right session length for you.",
+    key: 'comfortFocusTime', type: 'single',
+    options: [
+      { icon:'⚡', label:'Less than 10 minutes' },
+      { icon:'🕐', label:'10–25 minutes' },
+      { icon:'📚', label:'25–50 minutes' },
+      { icon:'💪', label:'50+ minutes' }
+    ]
+  },
+  {
+    q: 'Where do you usually study?',
+    sub: 'Your environment has a big impact on focus. Select all that apply.',
+    key: 'studyEnvironment', type: 'multi',
+    options: [
+      { icon:'🏠', label:'At home / bedroom' },
+      { icon:'📚', label:'University library' },
+      { icon:'☕', label:'Café / coffee shop' },
+      { icon:'🏫', label:'On campus (common areas)' },
+      { icon:'🚌', label:'On the go / commuting' },
+      { icon:'🤫', label:'Quiet study room' }
+    ]
+  },
+  {
+    q: 'Which apps distract you most during study?',
+    sub: "Select all that apply. We'll show you research about each one on the Insights page.",
+    key: 'distractApps', type: 'multi',
+    options: [
+      { icon:'📸', label:'Instagram' },
+      { icon:'🎵', label:'TikTok' },
+      { icon:'🐦', label:'X / Twitter' },
+      { icon:'💬', label:'WhatsApp' },
+      { icon:'👻', label:'Snapchat' },
+      { icon:'▶️', label:'YouTube' },
+      { icon:'🎮', label:'Gaming' },
+      { icon:'📺', label:'Netflix / Streaming' }
+    ]
+  }
+];
+
+auth.onAuthStateChanged(function(user) {
+  if (!user) { window.location.href = '../index.html'; return; }
+  uid = user.uid;
+  renderStep();
+});
+
+function renderStep() {
+  var s   = STEPS[step];
+  var pct = Math.round(((step + 1) / STEPS.length) * 100);
+  document.getElementById('ob-fill').style.width     = pct + '%';
+  document.getElementById('ob-step-lbl').textContent = 'Step ' + (step+1) + ' of ' + STEPS.length;
+
+  var dots = STEPS.map(function(_, i) {
+    return '<div class="ob-dot ' + (i < step ? 'done' : i === step ? 'active' : '') + '"></div>';
+  }).join('');
+
+  var optHtml = '';
+  if (s.type === 'single') {
+    optHtml = s.options.map(function(o, i) {
+      var sel = answers[s.key] === o.label;
+      return '<button class="option-btn ' + (sel ? 'selected' : '') + '" data-key="' + s.key + '" data-val="' + escQ(o.label) + '" data-type="single">' +
+        '<span class="option-icon">' + o.icon + '</span> ' + o.label + '</button>';
+    }).join('');
+  } else {
+    var arr = answers[s.key] || [];
+    optHtml = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">' +
+      s.options.map(function(o) {
+        var sel = arr.indexOf(o.label) > -1;
+        return '<button class="option-btn ' + (sel ? 'selected' : '') + '" data-key="' + s.key + '" data-val="' + escQ(o.label) + '" data-type="multi">' +
+          '<span class="option-icon">' + o.icon + '</span> ' + o.label + '</button>';
+      }).join('') + '</div>';
+  }
+
+  document.getElementById('ob-card').innerHTML =
+    '<div class="ob-dots">' + dots + '</div>' +
+    '<div class="ob-q">' + s.q + '</div>' +
+    '<div class="ob-sub">' + s.sub + '</div>' +
+    optHtml +
+    '<div class="ob-nav">' +
+      (step > 0 ? '<button class="btn btn-ghost" id="back-btn">← Back</button>' : '') +
+      '<button class="btn btn-primary" style="flex:1;" id="next-btn">' +
+        (step === STEPS.length - 1 ? '🚀 Get Started' : 'Continue →') +
+      '</button>' +
+    '</div>';
+
+  // Attach option clicks
+  document.getElementById('ob-card').querySelectorAll('.option-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var key  = btn.dataset.key;
+      var val  = btn.dataset.val;
+      var type = btn.dataset.type;
+      if (type === 'single') {
+        answers[key] = val;
+        document.querySelectorAll('[data-key="' + key + '"]').forEach(function(b) { b.classList.remove('selected'); });
+        btn.classList.add('selected');
+      } else {
+        if (!answers[key]) answers[key] = [];
+        var idx = answers[key].indexOf(val);
+        if (idx > -1) { answers[key].splice(idx, 1); btn.classList.remove('selected'); }
+        else          { answers[key].push(val);      btn.classList.add('selected'); }
+      }
+    });
+  });
+
+  var nextBtn = document.getElementById('next-btn');
+  if (nextBtn) nextBtn.addEventListener('click', goNext);
+
+  var backBtn = document.getElementById('back-btn');
+  if (backBtn) backBtn.addEventListener('click', function() { step--; renderStep(); });
+}
+
+function escQ(s) { return s.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+
+function goNext() {
+  var s = STEPS[step];
+  // For single-choice, default to first option if nothing selected
+  if (s.type === 'single' && !answers[s.key]) {
+    answers[s.key] = s.options[0].label;
+  }
+
+  if (step < STEPS.length - 1) { step++; renderStep(); return; }
+
+  // Final step — save to Firestore
+  var btn = document.getElementById('next-btn');
+  btn.disabled = true; btn.textContent = 'Setting up your account…';
+
+  var focusMap = { 'Less than 10 minutes':10, '10–25 minutes':25, '25–50 minutes':45, '50+ minutes':60 };
+
+  var data = {
+    studyGoal:           answers.studyGoal        || '',
+    focusStruggleTime:   answers.focusStruggleTime || '',
+    comfortFocusTime:    answers.comfortFocusTime  || '',
+    preferredSessionLen: focusMap[answers.comfortFocusTime] || 25,
+    studyEnvironment:    answers.studyEnvironment  || [],
+    distractApps:        answers.distractApps      || [],
+    onboardedAt:         firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  // Use set with merge:true so it works whether the doc exists or not
+  withTimeout(
+    db.collection('users').doc(uid).set(data, { merge: true }),
+    12000,
+    'Onboarding save timed out'
+  )
+    .then(function() {
+      localStorage.setItem('onboarded_' + uid, '1');
+      window.location.href = 'home.html';
+    })
+    .catch(function(err) {
+      console.error('Onboarding error:', err);
+      btn.disabled = false;
+      btn.textContent = '🚀 Get Started';
+      showFirestoreError(err, 'Onboarding save');
+      showToast('Could not save onboarding to Firebase. If this keeps happening, publish Firestore rules (see firestore.rules).', 'error');
+    });
+}
+</script>
+</body>
+</html>

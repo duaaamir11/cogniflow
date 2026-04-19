@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Dashboard</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+
+<!-- ── Doomscrolling interrupt overlay ─────────────────────── -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away from your study. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="dismissInterrupt()">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="dismissInterrupt()">Dismiss</button>
+    </div>
+  </div>
+</div>
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link active" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Your Dashboard</h1>
+      <p>Data-driven view of your focus and study patterns</p>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-value" id="db-hours">—</div><div class="stat-label">Total Study Time</div></div>
+      <div class="stat-card green"><div class="stat-icon">⭐</div><div class="stat-value" id="db-focus">—</div><div class="stat-label">Avg Focus Score</div></div>
+      <div class="stat-card orange"><div class="stat-icon">📝</div><div class="stat-value" id="db-sessions">—</div><div class="stat-label">Sessions Logged</div></div>
+      <div class="stat-card red"><div class="stat-icon">🔄</div><div class="stat-value" id="db-distractions">—</div><div class="stat-label">Total Distractions</div></div>
+    </div>
+
+    <div class="grid-2 mb-20">
+      <div class="card">
+        <div class="card-title">Focus Score Over Time</div>
+        <div class="chart-wrapper"><canvas id="focusChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Subject Breakdown</div>
+        <div class="chart-wrapper"><canvas id="subjectChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid-2 mb-20">
+      <div class="card">
+        <div class="card-title">Study Time by Day of Week</div>
+        <div class="chart-wrapper"><canvas id="dayChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Avg Focus by Time of Day</div>
+        <div class="chart-wrapper"><canvas id="timeChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card mb-20">
+      <div class="card-title">Activity Heatmap — Last 12 Weeks</div>
+      <div class="heatmap-wrap"><div id="heatmap-grid" style="display:flex;gap:3px;"></div></div>
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11px;color:var(--text-muted);">
+        Less &nbsp;
+        <div style="width:12px;height:12px;border-radius:2px;background:var(--border);display:inline-block;"></div>
+        <div class="heatmap-cell l1" style="display:inline-block;"></div>
+        <div class="heatmap-cell l2" style="display:inline-block;"></div>
+        <div class="heatmap-cell l3" style="display:inline-block;"></div>
+        <div class="heatmap-cell l4" style="display:inline-block;"></div>
+        &nbsp; More
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <span class="card-title" style="margin:0;">All Sessions</span>
+        <a href="log.html" class="btn btn-primary btn-sm">+ Log Session</a>
+      </div>
+      <div style="overflow-x:auto;" id="sessions-table-wrap"><div class="spinner"></div></div>
+    </div>
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<!-- Firebase first, then Chart.js, then our scripts -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+var SUBJ_COLORS = ['#1F4E79','#2E75B6','#70AD47','#E8A838','#C9A84C','#C0392B','#8E44AD','#16A085'];
+var DAYS  = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+var TIMES = ['morning','afternoon','evening','night'];
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+requireAuth(function(user) {
+  hydrateNavFromFirestore(user);
+
+  ensureDemoSessions(user.uid).then(function() {
+    return fetchSessionsNewestFirst(user.uid);
+  }).then(function(sessions) {
+    renderDashboard(sessions);
+  }).catch(function(e) {
+    showFirestoreError(e, 'Dashboard sessions');
+    document.getElementById('sessions-table-wrap').innerHTML =
+      '<div class="empty-state"><p class="empty-text">Could not load sessions. Check Firestore rules (firestore.rules) and the browser console (F12).</p></div>';
+  });
+});
+
+function renderDashboard(sessions) {
+  var total = sessions.length;
+
+  if (!total) {
+    document.getElementById('db-hours').textContent       = '0h';
+    document.getElementById('db-focus').textContent       = '—';
+    document.getElementById('db-sessions').textContent    = '0';
+    document.getElementById('db-distractions').textContent = '0';
+    document.getElementById('sessions-table-wrap').innerHTML =
+      '<div class="empty-state"><span class="empty-icon">📊</span>' +
+      '<p class="empty-text">No sessions yet. <a href="log.html" style="color:var(--primary);font-weight:600;">Log your first →</a></p></div>';
+    document.getElementById('heatmap-grid').innerHTML = '<p style="color:var(--text-muted);font-size:13px;">No data yet.</p>';
+    return;
+  }
+
+  var totalH = (sessions.reduce(function(s,x){return s+x.duration;},0)/60).toFixed(1);
+  var avgF   = (sessions.reduce(function(s,x){return s+x.focusScore;},0)/total).toFixed(1);
+  var totalD = sessions.reduce(function(s,x){return s+(x.distractionCount||0);},0);
+
+  document.getElementById('db-hours').textContent        = totalH + 'h';
+  document.getElementById('db-focus').textContent        = avgF + '/5';
+  document.getElementById('db-sessions').textContent     = total;
+  document.getElementById('db-distractions').textContent = totalD;
+
+  // Chart defaults
+  Chart.defaults.font.family = 'DM Sans, sans-serif';
+  Chart.defaults.color       = '#94A3B8';
+
+  // Chart 1 — Focus over last 10 sessions
+  var recent10 = sessions.slice(0, 10).reverse();
+  new Chart(document.getElementById('focusChart'), {
+    type: 'line',
+    data: {
+      labels: recent10.map(function(_, i) { return 'S' + (i + 1); }),
+      datasets: [{ label: 'Focus Score', data: recent10.map(function(s) { return s.focusScore; }),
+        borderColor: '#1F4E79', backgroundColor: 'rgba(31,78,121,0.08)',
+        tension: 0.4, fill: true, pointBackgroundColor: '#1F4E79', pointRadius: 4 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ y:{min:0,max:5,ticks:{stepSize:1},grid:{color:'#F1F5F9'}}, x:{grid:{display:false}} } }
+  });
+
+  // Chart 2 — Subject doughnut
+  var subjMap = {};
+  sessions.forEach(function(s) { subjMap[s.subject] = (subjMap[s.subject]||0) + s.duration; });
+  var subjLabels = Object.keys(subjMap);
+  var subjData   = subjLabels.map(function(k) { return Math.round(subjMap[k]); });
+  new Chart(document.getElementById('subjectChart'), {
+    type: 'doughnut',
+    data: { labels: subjLabels, datasets: [{ data: subjData, backgroundColor: SUBJ_COLORS, borderWidth: 2, borderColor: '#fff' }] },
+    options: { responsive:true, maintainAspectRatio:false, cutout:'65%',
+      plugins:{ legend:{ position:'right', labels:{ boxWidth:12, font:{size:11} } } } }
+  });
+
+  // Chart 3 — Minutes by day
+  var dayMins = {};
+  DAYS.forEach(function(d) { dayMins[d] = 0; });
+  sessions.forEach(function(s) { if (s.dayOfWeek) dayMins[s.dayOfWeek] = (dayMins[s.dayOfWeek]||0) + s.duration; });
+  new Chart(document.getElementById('dayChart'), {
+    type: 'bar',
+    data: { labels: DAYS.map(function(d){return d.slice(0,3);}),
+      datasets:[{ label:'Minutes', data: DAYS.map(function(d){return dayMins[d];}),
+        backgroundColor: DAYS.map(function(_,i){return i===((new Date().getDay()+6)%7)?'#1F4E79':'rgba(46,117,182,0.4)';}),
+        borderRadius:6 }]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:'#F1F5F9'}},x:{grid:{display:false}}}}
+  });
+
+  // Chart 4 — Avg focus by time of day
+  var timeFocus={morning:0,afternoon:0,evening:0,night:0};
+  var timeCnt  ={morning:0,afternoon:0,evening:0,night:0};
+  sessions.forEach(function(s){if(s.timeOfDay&&timeFocus[s.timeOfDay]!==undefined){timeFocus[s.timeOfDay]+=s.focusScore;timeCnt[s.timeOfDay]++;}});
+  var timeAvgs = TIMES.map(function(t){return timeCnt[t]?(timeFocus[t]/timeCnt[t]).toFixed(1):0;});
+  new Chart(document.getElementById('timeChart'), {
+    type:'bar',
+    data:{labels:['Morning','Afternoon','Evening','Night'],
+      datasets:[{label:'Avg Focus',data:timeAvgs,backgroundColor:['#70AD47','#E8A838','#2E75B6','#1F4E79'],borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{min:0,max:5,ticks:{stepSize:1},grid:{color:'#F1F5F9'}},x:{grid:{display:false}}}}
+  });
+
+  // Heatmap
+  var dayMinMap = {};
+  sessions.forEach(function(s) {
+    var d = cfTimestampToDate(s.timestamp);
+    if (!d) return;
+    var key = d.toISOString().split('T')[0];
+    dayMinMap[key] = (dayMinMap[key]||0) + s.duration;
+  });
+  // Build 12 weeks × 7 days = 84 cells, grouped as columns of 7
+  var grid = document.getElementById('heatmap-grid');
+  grid.innerHTML = '';
+  var endDate = new Date();
+  for (var week = 11; week >= 0; week--) {
+    var col = document.createElement('div');
+    col.style.cssText = 'display:flex;flex-direction:column;gap:3px;';
+    for (var day = 6; day >= 0; day--) {
+      var d = new Date(endDate);
+      d.setDate(endDate.getDate() - (week * 7 + day));
+      var key = d.toISOString().split('T')[0];
+      var m   = dayMinMap[key] || 0;
+      var lvl = m===0?'': m<30?'l1': m<60?'l2': m<120?'l3':'l4';
+      var cell = document.createElement('div');
+      cell.className = 'heatmap-cell ' + lvl;
+      cell.title = key + ': ' + m + ' min';
+      col.appendChild(cell);
+    }
+    grid.appendChild(col);
+  }
+
+  // Sessions table
+  document.getElementById('sessions-table-wrap').innerHTML =
+    '<table class="data-table"><thead><tr>' +
+    '<th>Subject</th><th>Duration</th><th>Focus</th><th>Scrolling</th><th>Distractions</th><th>Time</th><th>Day</th>' +
+    '</tr></thead><tbody>' +
+    sessions.map(function(s) {
+      var dots = [1,2,3,4,5].map(function(i){return '<div class="focus-dot'+(i<=s.focusScore?' lit':'')+'"></div>';}).join('');
+      var badgeCls = s.scrollAmount==='none'?'badge-success':s.scrollAmount==='low'?'badge-primary':s.scrollAmount==='moderate'?'badge-warning':'badge-danger';
+      return '<tr>' +
+        '<td style="font-weight:600;color:var(--text);">'+s.subject+'</td>' +
+        '<td>'+s.duration+' min</td>' +
+        '<td><div class="focus-dots">'+dots+'</div></td>' +
+        '<td><span class="badge '+badgeCls+'">'+(s.scrollAmount||'—')+'</span></td>' +
+        '<td>'+(s.distractionCount||0)+'</td>' +
+        '<td>'+(s.timeOfDay||'—')+'</td>' +
+        '<td>'+(s.dayOfWeek||'—')+'</td>' +
+        '</tr>';
+    }).join('') + '</tbody></table>';
+}
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Study Planner</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .week-col { min-height:100px; }
+    .block-pill { border-radius:var(--r-md);padding:8px 10px;margin-bottom:6px;cursor:pointer;position:relative;color:white;font-size:12px;transition:var(--ease); }
+    .block-pill:hover { opacity:0.85; }
+    .block-pill .pill-del { position:absolute;top:4px;right:6px;font-size:10px;opacity:0;transition:var(--ease);background:none;border:none;cursor:pointer;color:white; }
+    .block-pill:hover .pill-del { opacity:1; }
+    .block-pill strong { display:block;font-size:13px;font-weight:700; }
+    .block-pill span   { opacity:0.85; }
+    .task-row { display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--border-light);background:var(--surface);margin-bottom:7px; }
+    .task-row:hover { box-shadow:var(--shadow-sm); }
+    .task-chk { width:20px;height:20px;border-radius:50%;border:2px solid var(--border);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;background:none;flex-shrink:0;transition:var(--ease); }
+    .task-chk.done { background:var(--success);border-color:var(--success);color:white; }
+    .task-txt { flex:1;font-size:14px; }
+    .task-txt.done { text-decoration:line-through;color:var(--text-muted); }
+    .task-del { background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;padding:2px 6px; }
+    .task-del:hover { color:var(--danger); }
+    .planner-week-head { text-align:center; margin-bottom:8px; }
+    .planner-week-dow { font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.8px; }
+    .planner-week-date { font-size:11px;color:var(--text-muted);margin-top:3px;font-weight:600;line-height:1.2; }
+    @media(max-width:1024px){.week-grid{display:none;}.week-grid-mobile{display:flex;flex-direction:column;gap:12px;}}
+  </style>
+</head>
+<body>
+
+<!-- ── Doomscrolling interrupt overlay ─────────────────────── -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away from your study. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="dismissInterrupt()">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="dismissInterrupt()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add session modal -->
+<div class="modal-backdrop" id="add-modal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal">
+    <h3 class="modal-title">📅 Schedule Study Session</h3>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Subject *</label>
+        <input type="text" id="m-subject" placeholder="e.g. Data Analytics">
+      </div>
+      <div class="form-group">
+        <label>Day</label>
+        <select id="m-day">
+          <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+          <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Start Time</label>
+        <input type="time" id="m-time" value="09:00">
+      </div>
+      <div class="form-group">
+        <label>Duration</label>
+        <select id="m-duration">
+          <option value="25">25 min — Pomodoro</option>
+          <option value="45">45 minutes</option>
+          <option value="60" selected>1 hour</option>
+          <option value="90">1.5 hours</option>
+          <option value="120">2 hours</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Colour</label>
+        <select id="m-color">
+          <option value="#1F4E79">Navy</option>
+          <option value="#2E75B6">Blue</option>
+          <option value="#70AD47">Green</option>
+          <option value="#E8A838">Orange</option>
+          <option value="#C0392B">Red</option>
+          <option value="#8E44AD">Purple</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Goal (optional)</label>
+        <input type="text" id="m-goal" placeholder="What to cover?">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn btn-primary" style="flex:1;" id="save-block-btn">Add to Planner</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('add-modal').classList.remove('active')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link active" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+      <div><h1>Study Planner</h1><p>Schedule your study sessions for the week. Stay ahead of your workload.</p></div>
+      <button class="btn btn-primary" id="open-add-btn">+ Schedule Session</button>
+    </div>
+
+    <!-- Weekly planner grid -->
+    <div class="card" style="margin-bottom:20px;overflow-x:auto;">
+      <div style="min-width:700px;">
+        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;">
+          <div id="col-Monday"    class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Mon</div><div class="planner-week-date" id="planner-date-Monday"></div></div></div>
+          <div id="col-Tuesday"   class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Tue</div><div class="planner-week-date" id="planner-date-Tuesday"></div></div></div>
+          <div id="col-Wednesday" class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Wed</div><div class="planner-week-date" id="planner-date-Wednesday"></div></div></div>
+          <div id="col-Thursday"  class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Thu</div><div class="planner-week-date" id="planner-date-Thursday"></div></div></div>
+          <div id="col-Friday"    class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Fri</div><div class="planner-week-date" id="planner-date-Friday"></div></div></div>
+          <div id="col-Saturday"  class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Sat</div><div class="planner-week-date" id="planner-date-Saturday"></div></div></div>
+          <div id="col-Sunday"    class="week-col"><div class="planner-week-head"><div class="planner-week-dow">Sun</div><div class="planner-week-date" id="planner-date-Sunday"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Quick tasks -->
+      <div class="card">
+        <div class="card-title">✅ Quick Tasks</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px;">
+          <input type="text" id="task-input" placeholder="Add a task and press Enter…" style="flex:1;">
+          <button class="btn btn-primary btn-sm" id="add-task-btn">Add</button>
+        </div>
+        <div id="task-list"><p style="font-size:13px;color:var(--text-muted);">No tasks yet.</p></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:8px;width:100%;" id="clear-done-btn">Clear completed</button>
+      </div>
+
+      <!-- Weekly summary -->
+      <div class="card">
+        <div class="card-title">📊 This Week vs Last Week</div>
+        <div id="week-summary"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script src="../js/cf-local-mirror.js"></script>
+<script>
+var uid    = null;
+var blocks = [];
+var tasks  = [];
+var DAYS   = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+
+function paintPlannerWeekDates() {
+  var today = new Date();
+  var local = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  var dow = local.getDay();
+  var monday = new Date(local);
+  monday.setDate(local.getDate() - ((dow + 6) % 7));
+  DAYS.forEach(function(dayName, i) {
+    var dt = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    var el = document.getElementById('planner-date-' + dayName);
+    if (!el) return;
+    el.textContent = dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    var isToday = dt.getTime() === local.getTime();
+    el.style.color = isToday ? 'var(--primary)' : '';
+    el.style.fontWeight = isToday ? '700' : '600';
+  });
+}
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+document.getElementById('open-add-btn').addEventListener('click', function() {
+  document.getElementById('add-modal').classList.add('active');
+});
+
+requireAuth(function(user) {
+  uid = user.uid;
+  paintPlannerWeekDates();
+  hydrateNavFromFirestore(user).then(function(snap) {
+    if (snap && snap.exists && snap.data().subjects) {
+      var dl = document.getElementById('subj-pl');
+      if (!dl) return;
+      dl.innerHTML = '';
+      snap.data().subjects.forEach(function(s){var o=document.createElement('option');o.value=s;dl.appendChild(o);});
+    }
+  });
+  loadBlocks();
+  loadTasks();
+  loadSummary();
+});
+
+// ── Blocks (Firestore + per-device backup so data survives log-out / rules issues) ──
+function loadBlocks() {
+  var fallback = cfMirror.read(uid, 'planBlocks');
+  db.collection('users').doc(uid).collection('planBlocks').get().then(function(snap) {
+    var cloud = snap.docs.map(function(d){ return Object.assign({id:d.id},d.data()); });
+    blocks = cfMirror.mergeById(cloud, fallback);
+    cfMirror.write(uid, 'planBlocks', blocks);
+    renderBlocks();
+  }).catch(function(e) {
+    showFirestoreError(e, 'Planner cloud load');
+    blocks = fallback;
+    if (blocks.length) {
+      showToast('Loaded your planner from this browser (signed-in backup).', 'info');
+    }
+    renderBlocks();
+  });
+}
+
+function renderBlocks() {
+  DAYS.forEach(function(day) {
+    var col = document.getElementById('col-' + day);
+    // Remove all pills but keep header
+    var pills = col.querySelectorAll('.block-pill');
+    pills.forEach(function(p){p.remove();});
+
+    var dayBlocks = blocks.filter(function(b){return b.day===day;});
+    dayBlocks.sort(function(a,b){return (a.time||'').localeCompare(b.time||'');});
+
+    if (!dayBlocks.length) {
+      var empty = col.querySelector('.empty-day');
+      if (!empty) {
+        var e = document.createElement('div');
+        e.className = 'empty-day';
+        e.style.cssText = 'font-size:12px;color:var(--text-muted);padding:6px 0;';
+        e.textContent = '—';
+        col.appendChild(e);
+      }
+      return;
+    }
+    var empty2 = col.querySelector('.empty-day');
+    if (empty2) empty2.remove();
+
+    dayBlocks.forEach(function(b) {
+      var pill = document.createElement('div');
+      pill.className = 'block-pill';
+      pill.style.background = b.color || '#1F4E79';
+      pill.innerHTML =
+        '<strong>' + b.subject + '</strong>' +
+        '<span>' + (b.time||'') + ' · ' + b.duration + 'min</span>' +
+        (b.goal ? '<span style="display:block;opacity:0.7;font-size:10px;margin-top:2px;">' + b.goal + '</span>' : '') +
+        '<button class="pill-del" title="Delete">✕</button>';
+      pill.querySelector('.pill-del').addEventListener('click', function(e) {
+        e.stopPropagation();
+        deleteBlock(b.id);
+      });
+      col.appendChild(pill);
+    });
+  });
+}
+
+document.getElementById('save-block-btn').addEventListener('click', function() {
+  var subject = document.getElementById('m-subject').value.trim();
+  var day     = document.getElementById('m-day').value;
+  if (!subject) { showToast('Please enter a subject','warning'); return; }
+  if (!uid && auth.currentUser && auth.currentUser.uid) uid = auth.currentUser.uid;
+  if (!uid) { showToast('Still signing in - wait a second and try again.', 'warning'); return; }
+
+  var btn = document.getElementById('save-block-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  var b = {
+    subject:  subject,
+    day:      day,
+    time:     document.getElementById('m-time').value,
+    duration: parseInt(document.getElementById('m-duration').value),
+    color:    document.getElementById('m-color').value,
+    goal:     document.getElementById('m-goal').value,
+  };
+
+  var tempId = cfMirror.id();
+  var row = Object.assign({ id: tempId }, b);
+  blocks.push(row);
+  cfMirror.write(uid, 'planBlocks', blocks);
+  renderBlocks();
+  document.getElementById('add-modal').classList.remove('active');
+  document.getElementById('m-subject').value = '';
+  document.getElementById('m-goal').value    = '';
+
+  db.collection('users').doc(uid).collection('planBlocks').add(b)
+    .then(function(ref) {
+      row.id = ref.id;
+      cfMirror.write(uid, 'planBlocks', blocks);
+      renderBlocks();
+      showToast('Study session scheduled! 📅','success');
+    })
+    .catch(function(e) {
+      showFirestoreError(e, 'Planner cloud sync');
+      showToast('Saved on this device for your account; cloud sync when rules allow.', 'warning');
+    })
+    .finally(function(){ btn.disabled=false; btn.textContent='Add to Planner'; });
+});
+
+function deleteBlock(id) {
+  blocks = blocks.filter(function(b){return b.id!==id;});
+  cfMirror.write(uid, 'planBlocks', blocks);
+  renderBlocks();
+  if (String(id).indexOf('lc_') === 0) return;
+  db.collection('users').doc(uid).collection('planBlocks').doc(id).delete()
+    .catch(function(e) { showFirestoreError(e, 'Planner delete'); });
+}
+
+// ── Tasks ─────────────────────────────────────────────────────
+function loadTasks() {
+  var fallback = cfMirror.read(uid, 'tasks');
+  db.collection('users').doc(uid).collection('tasks')
+    .orderBy('createdAt','desc').get()
+    .then(function(snap) {
+      var cloud = snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+      tasks = cfMirror.mergeById(cloud, fallback);
+      tasks.sort(function(a, b) {
+        var ta = a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : (typeof a.createdAt === 'number' ? a.createdAt : 0);
+        var tb = b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : (typeof b.createdAt === 'number' ? b.createdAt : 0);
+        return tb - ta;
+      });
+      cfMirror.write(uid, 'tasks', tasks);
+      renderTasks();
+    }).catch(function(e) {
+      showFirestoreError(e, 'Tasks cloud load');
+      tasks = fallback;
+      if (tasks.length) {
+        showToast('Loaded tasks from this browser (signed-in backup).', 'info');
+      }
+      renderTasks();
+    });
+}
+
+function renderTasks() {
+  var el = document.getElementById('task-list');
+  if (!tasks.length) {
+    el.innerHTML = '<p style="font-size:13px;color:var(--text-muted);">No tasks yet. Add one above.</p>';
+    return;
+  }
+  el.innerHTML = tasks.map(function(t) {
+    return '<div class="task-row">' +
+      '<button class="task-chk' + (t.done?' done':'') + '" data-id="' + t.id + '">' + (t.done?'✓':'') + '</button>' +
+      '<span class="task-txt' + (t.done?' done':'') + '">' + t.text + '</span>' +
+      '<button class="task-del" data-id="' + t.id + '">✕</button>' +
+      '</div>';
+  }).join('');
+
+  // Attach events
+  el.querySelectorAll('.task-chk').forEach(function(btn) {
+    btn.addEventListener('click', function() { toggleTask(btn.dataset.id); });
+  });
+  el.querySelectorAll('.task-del').forEach(function(btn) {
+    btn.addEventListener('click', function() { deleteTask(btn.dataset.id); });
+  });
+}
+
+function addTask() {
+  var text = document.getElementById('task-input').value.trim();
+  if (!text) return;
+  document.getElementById('task-input').value = '';
+  var id = cfMirror.id();
+  var row = { id: id, text: text, done: false, createdAt: Date.now() };
+  tasks.unshift(row);
+  cfMirror.write(uid, 'tasks', tasks);
+  renderTasks();
+  db.collection('users').doc(uid).collection('tasks')
+    .add({ text: text, done: false, createdAt: firebase.firestore.FieldValue.serverTimestamp() })
+    .then(function(ref) {
+      row.id = ref.id;
+      cfMirror.write(uid, 'tasks', tasks);
+      renderTasks();
+    })
+    .catch(function(e) {
+      showFirestoreError(e, 'Tasks cloud sync');
+      showToast('Task kept on this device for your account.', 'warning');
+    });
+}
+
+document.getElementById('add-task-btn').addEventListener('click', addTask);
+document.getElementById('task-input').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') addTask();
+});
+
+function toggleTask(id) {
+  var t = tasks.find(function(x){return x.id===id;});
+  if (!t) return;
+  t.done = !t.done;
+  cfMirror.write(uid, 'tasks', tasks);
+  renderTasks();
+  if (String(id).indexOf('lc_') === 0) return;
+  db.collection('users').doc(uid).collection('tasks').doc(id).update({ done: t.done })
+    .catch(function(e) { showFirestoreError(e, 'Task update'); });
+}
+
+function deleteTask(id) {
+  tasks = tasks.filter(function(t){return t.id!==id;});
+  cfMirror.write(uid, 'tasks', tasks);
+  renderTasks();
+  if (String(id).indexOf('lc_') === 0) return;
+  db.collection('users').doc(uid).collection('tasks').doc(id).delete()
+    .catch(function(e) { showFirestoreError(e, 'Task delete'); });
+}
+
+document.getElementById('clear-done-btn').addEventListener('click', function() {
+  var done = tasks.filter(function(t){return t.done;});
+  if (!done.length) { showToast('No completed tasks to clear','info'); return; }
+  tasks = tasks.filter(function(t){return !t.done;});
+  cfMirror.write(uid, 'tasks', tasks);
+  renderTasks();
+  done.forEach(function(t) {
+    if (String(t.id).indexOf('lc_') !== 0) {
+      db.collection('users').doc(uid).collection('tasks').doc(t.id).delete().catch(function(){});
+    }
+  });
+  showToast('Cleared ✓','success');
+});
+
+// ── Weekly summary (uses merged session list like dashboard) ──
+function loadSummary() {
+  fetchSessionsNewestFirst(uid).then(function(all) {
+    var sessions = all.slice(0, 40);
+    var dayMins = {}; DAYS.forEach(function(d){dayMins[d]=0;});
+    sessions.forEach(function(s){if(s.dayOfWeek)dayMins[s.dayOfWeek]=(dayMins[s.dayOfWeek]||0)+s.duration;});
+    var max = Math.max.apply(null, DAYS.map(function(d){return dayMins[d];}));
+    if (!max) max = 1;
+    document.getElementById('week-summary').innerHTML =
+      DAYS.map(function(d) {
+        var pct = Math.round(dayMins[d]/max*100);
+        return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:9px;">' +
+          '<div style="width:52px;font-size:12px;color:var(--text-muted);">' + d.slice(0,3) + '</div>' +
+          '<div style="flex:1;background:var(--border);border-radius:4px;height:8px;overflow:hidden;">' +
+          '<div style="height:100%;width:'+pct+'%;background:var(--primary);border-radius:4px;transition:width 0.6s;"></div></div>' +
+          '<div style="width:38px;font-size:11px;color:var(--text-muted);text-align:right;">' + dayMins[d] + 'm</div></div>';
+      }).join('');
+  }).catch(function(){
+    document.getElementById('week-summary').innerHTML = '<p style="font-size:13px;color:var(--text-muted);">No session data yet.</p>';
+  });
+}
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

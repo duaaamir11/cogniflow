@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Log Session</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+
+<!-- ── Doomscrolling interrupt overlay ─────────────────────── -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away from your study. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="dismissInterrupt()">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="dismissInterrupt()">Dismiss</button>
+    </div>
+  </div>
+</div>
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link active" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Log a Session</h1>
+      <p>Manually record a study session — useful for sessions you forgot to time.</p>
+    </div>
+
+    <div class="card" style="max-width:600px;">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Subject *</label>
+          <input type="text" id="l-subject" placeholder="e.g. Data Analytics">
+        </div>
+        <div class="form-group">
+          <label>Duration (minutes) *</label>
+          <input type="number" id="l-duration" min="5" max="300" placeholder="e.g. 60">
+        </div>
+        <div class="form-group">
+          <label>Day of Week</label>
+          <select id="l-day">
+            <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+            <option>Thursday</option><option>Friday</option><option>Saturday</option><option>Sunday</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Time of Day</label>
+          <select id="l-time">
+            <option value="morning">Morning</option>
+            <option value="afternoon">Afternoon</option>
+            <option value="evening">Evening</option>
+            <option value="night">Night</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Focus Score * — click a star to rate</label>
+          <div class="star-row" id="log-stars">
+            <button class="star-btn" data-v="1" type="button">⭐</button>
+            <button class="star-btn" data-v="2" type="button">⭐</button>
+            <button class="star-btn" data-v="3" type="button">⭐</button>
+            <button class="star-btn" data-v="4" type="button">⭐</button>
+            <button class="star-btn" data-v="5" type="button">⭐</button>
+          </div>
+          <div class="focus-label" id="focus-label">Click a star above to rate your focus</div>
+        </div>
+        <div class="form-group">
+          <label>Distractions (count)</label>
+          <input type="number" id="l-distractions" min="0" max="50" value="0" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Social Media / Scrolling</label>
+          <select id="l-scroll">
+            <option value="none">None — fully focused 🎯</option>
+            <option value="low">Low — checked once or twice</option>
+            <option value="moderate">Moderate — a few times</option>
+            <option value="high">High — constantly scrolling</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Notes (optional)</label>
+          <textarea id="l-notes" rows="3" placeholder="What did you study? What went well?"></textarea>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:8px;">
+        <button class="btn btn-primary btn-lg" style="flex:1;" id="save-log-btn">💾 Save Session</button>
+        <a href="dashboard.html" class="btn btn-ghost btn-lg">Cancel</a>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script>
+var uid = null;
+var focusScore = 0;
+var LABELS = ['','😩 Very distracted','😕 Some distraction','😐 Okay focus','🙂 Mostly focused','🔥 Fully focused'];
+
+// Set defaults
+var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+document.getElementById('l-day').value  = days[new Date().getDay()];
+document.getElementById('l-time').value = getTimeOfDay();
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+requireAuth(function(user) {
+  uid = user.uid;
+  hydrateNavFromFirestore(user);
+});
+
+// Star rating — event delegation on the container
+document.getElementById('log-stars').addEventListener('click', function(e) {
+  var btn = e.target.closest('.star-btn');
+  if (!btn) return;
+  focusScore = parseInt(btn.dataset.v);
+  document.querySelectorAll('#log-stars .star-btn').forEach(function(b, i) {
+    b.classList.toggle('active', i < focusScore);
+  });
+  document.getElementById('focus-label').textContent = LABELS[focusScore] || '';
+});
+
+document.getElementById('save-log-btn').addEventListener('click', function() {
+  var subject  = document.getElementById('l-subject').value.trim();
+  var duration = parseInt(document.getElementById('l-duration').value);
+
+  if (!subject)             { showToast('Please enter a subject', 'warning'); return; }
+  if (!duration || duration < 1) { showToast('Please enter a valid duration', 'warning'); return; }
+  if (!focusScore)          { showToast('Please click a star to rate your focus', 'warning'); return; }
+  if (!uid && auth.currentUser && auth.currentUser.uid) uid = auth.currentUser.uid;
+  if (!uid)                 { showToast('Not logged in. Please refresh.', 'error'); return; }
+
+  var btn = document.getElementById('save-log-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  var tempId = 'lc_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+  var mirrorRow = {
+    id: tempId,
+    subject:          subject,
+    duration:         duration,
+    focusScore:       focusScore,
+    distractionCount: parseInt(document.getElementById('l-distractions').value) || 0,
+    scrollAmount:     document.getElementById('l-scroll').value,
+    dayOfWeek:        document.getElementById('l-day').value,
+    timeOfDay:        document.getElementById('l-time').value,
+    notes:            document.getElementById('l-notes').value,
+    userId:           uid,
+    timestamp:        Date.now()
+  };
+  var xp = calcXP(mirrorRow);
+  cfAppendSessionMirror(uid, mirrorRow);
+
+  var sessionData = {
+    subject:          subject,
+    duration:         duration,
+    focusScore:       focusScore,
+    distractionCount: mirrorRow.distractionCount,
+    scrollAmount:     mirrorRow.scrollAmount,
+    dayOfWeek:        mirrorRow.dayOfWeek,
+    timeOfDay:        mirrorRow.timeOfDay,
+    notes:            mirrorRow.notes,
+    userId:           uid,
+    timestamp:        firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  function goDash() {
+    showToast('Session logged! +' + xp + ' XP ✅', 'success');
+    setTimeout(function() { window.location.href = 'dashboard.html'; }, 1400);
+  }
+
+  withTimeout(
+    db.collection('users').doc(uid).collection('sessions').add(sessionData),
+    12000,
+    'Session save timed out'
+  )
+    .then(function(ref) {
+      cfPatchSessionMirrorId(uid, tempId, ref.id);
+      return withTimeout(
+        db.collection('users').doc(uid).set({
+          totalSessionsLogged: firebase.firestore.FieldValue.increment(1),
+          totalXP:             firebase.firestore.FieldValue.increment(xp)
+        }, { merge: true }),
+        12000,
+        'XP update timed out'
+      );
+    })
+    .then(goDash)
+    .catch(function(e) {
+      showFirestoreError(e, 'Session cloud save');
+      showToast('Session saved on this device — open Dashboard to view charts.', 'success');
+      setTimeout(function() { window.location.href = 'dashboard.html'; }, 1200);
+    })
+    .finally(function() {
+      btn.disabled = false; btn.textContent = '💾 Save Session';
+    });
+});
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Calendar</title>
+  <link rel="stylesheet" href="../css/styles.css">
+  <style>
+    .cal-grid-main { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+    .cal-cell { min-height:90px; border-radius:var(--r-md); padding:6px; border:1.5px solid transparent; cursor:pointer; transition:var(--ease); }
+    .cal-cell:hover   { background:var(--primary-xl); border-color:var(--primary-light); }
+    .cal-cell.today   { border-color:var(--primary); background:var(--primary-xl); }
+    .cal-cell.selected { border-color:var(--primary); background:var(--primary-xl); box-shadow:0 0 0 2px rgba(31,78,121,0.2); }
+    .cal-cell.other-month { opacity:0.35; }
+    .cal-num { font-size:13px; font-weight:600; margin-bottom:4px; }
+    .cal-cell.today .cal-num { color:var(--primary); font-weight:800; }
+    .ev-pill { border-radius:4px; padding:2px 5px; font-size:10px; font-weight:600; margin-bottom:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:white; }
+    .deadline-row { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid var(--border-light); }
+    .deadline-row:last-child { border-bottom:none; }
+    .priority-dot { width:10px;height:10px;border-radius:50%;flex-shrink:0; }
+    .day-ev-item { display:flex;align-items:center;gap:10px;padding:10px;border-radius:var(--r-md);margin-bottom:7px;border-left:4px solid; }
+  </style>
+</head>
+<body>
+
+<!-- ── Doomscrolling interrupt overlay ─────────────────────── -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away from your study. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="dismissInterrupt()">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="dismissInterrupt()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add event modal -->
+<div class="modal-backdrop" id="add-modal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal">
+    <h3 class="modal-title">Add Event / Deadline</h3>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label>Title *</label>
+        <input type="text" id="ev-title" placeholder="e.g. Data Analytics Assignment Due">
+      </div>
+      <div class="form-group">
+        <label>Date *</label>
+        <input type="date" id="ev-date">
+      </div>
+      <div class="form-group">
+        <label>Type</label>
+        <select id="ev-type">
+          <option value="deadline">📋 Deadline / Assignment</option>
+          <option value="exam">📝 Exam</option>
+          <option value="study">📚 Study Session</option>
+          <option value="other">📌 Other</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Priority</label>
+        <select id="ev-priority">
+          <option value="high">🔴 High Priority</option>
+          <option value="medium" selected>🟡 Medium Priority</option>
+          <option value="low">🟢 Low Priority</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Colour</label>
+        <select id="ev-color">
+          <option value="#C0392B">🔴 Red</option>
+          <option value="#E8A838">🟡 Orange</option>
+          <option value="#70AD47">🟢 Green</option>
+          <option value="#1F4E79">🔵 Navy</option>
+          <option value="#2E75B6">💙 Blue</option>
+          <option value="#8E44AD">🟣 Purple</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Notes (optional)</label>
+        <input type="text" id="ev-notes" placeholder="Any extra details…">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;">
+      <button class="btn btn-primary" style="flex:1;" id="save-ev-btn">Add to Calendar</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('add-modal').classList.remove('active')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link active" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;">
+      <div><h1>Calendar</h1><p>Track deadlines and exams. Click any day to add or view events.</p></div>
+      <button class="btn btn-primary" id="open-add-btn">+ Add Event</button>
+    </div>
+
+    <div class="grid-2">
+      <!-- Calendar -->
+      <div class="card" style="grid-column:1/-1;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+          <button class="cal-nav-btn" id="prev-month">‹</button>
+          <h2 style="font-family:'DM Serif Display',serif;font-size:22px;" id="cal-month-label">Month Year</h2>
+          <button class="cal-nav-btn" id="next-month">›</button>
+        </div>
+        <div class="cal-grid-main" style="margin-bottom:6px;" id="cal-headers"></div>
+        <div class="cal-grid-main" id="cal-grid"></div>
+      </div>
+
+      <!-- Selected day -->
+      <div class="card">
+        <div class="card-title" id="selected-title">Click a date to view events</div>
+        <div id="day-events">
+          <div class="empty-state" style="padding:20px;">
+            <span class="empty-icon" style="font-size:32px;">📅</span>
+            <p class="empty-text">Select a date on the calendar to see events.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Upcoming deadlines -->
+      <div class="card">
+        <div class="card-title">⚠️ Upcoming Deadlines (14 days)</div>
+        <div id="upcoming-list"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script src="../js/cf-local-mirror.js"></script>
+<script>
+var uid          = null;
+var events       = [];
+var viewYear     = new Date().getFullYear();
+var viewMonth    = new Date().getMonth();
+var selectedDate = null;
+var TODAY        = new Date().toISOString().split('T')[0];
+
+var TYPE_ICONS   = { deadline:'📋', exam:'📝', study:'📚', other:'📌' };
+var PRI_COLORS   = { high:'#C0392B', medium:'#E8A838', low:'#70AD47' };
+var PRI_LABELS   = { high:'High', medium:'Medium', low:'Low' };
+var STATUS_BADGE = { upcoming:'badge-primary', completed:'badge-success', overdue:'badge-danger' };
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+document.getElementById('open-add-btn').addEventListener('click', function() {
+  document.getElementById('ev-date').value = selectedDate || TODAY;
+  document.getElementById('add-modal').classList.add('active');
+});
+document.getElementById('prev-month').addEventListener('click', function() {
+  viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } renderCalendar();
+});
+document.getElementById('next-month').addEventListener('click', function() {
+  viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar();
+});
+
+// Render day headers
+var DAY_HEADERS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+document.getElementById('cal-headers').innerHTML = DAY_HEADERS.map(function(d){
+  return '<div style="text-align:center;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;padding:4px 0;">' + d + '</div>';
+}).join('');
+
+requireAuth(function(user) {
+  uid = user.uid;
+  hydrateNavFromFirestore(user);
+  loadEvents();
+});
+
+function loadEvents() {
+  var fallback = cfMirror.read(uid, 'calendarEvents');
+  var ref = db.collection('users').doc(uid).collection('calendarEvents');
+  ref.orderBy('date').get().catch(function(err) {
+    console.warn('calendar orderBy(date) failed, using plain fetch:', err);
+    return ref.get();
+  }).then(function(snap) {
+    var cloud = snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});
+    events = cfMirror.mergeById(cloud, fallback);
+    events.sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
+    cfMirror.write(uid, 'calendarEvents', events);
+    renderCalendar();
+    renderUpcoming();
+  }).catch(function(e) {
+    showFirestoreError(e, 'Calendar cloud load');
+    events = fallback;
+    events.sort(function(a, b) { return (a.date || '').localeCompare(b.date || ''); });
+    if (events.length) {
+      showToast('Loaded calendar from this browser (signed-in backup).', 'info');
+    }
+    renderCalendar();
+    renderUpcoming();
+  });
+}
+
+function getEventStatus(dateStr) {
+  if (dateStr < TODAY) return 'overdue';
+  if (dateStr === TODAY) return 'upcoming';
+  return 'upcoming';
+}
+
+function renderCalendar() {
+  var firstDay     = new Date(viewYear, viewMonth, 1);
+  var daysInMonth  = new Date(viewYear, viewMonth + 1, 0).getDate();
+  var startDow     = (firstDay.getDay() + 6) % 7; // Mon=0
+
+  document.getElementById('cal-month-label').textContent =
+    firstDay.toLocaleDateString('en-GB', { month:'long', year:'numeric' });
+
+  // Build event map
+  var evMap = {};
+  events.forEach(function(e) {
+    if (!evMap[e.date]) evMap[e.date] = [];
+    evMap[e.date].push(e);
+  });
+
+  var html = '';
+
+  // Blank cells before month starts
+  for (var i = 0; i < startDow; i++) {
+    var prev = new Date(viewYear, viewMonth, -(startDow - i - 1));
+    html += '<div class="cal-cell other-month"><div class="cal-num">' + prev.getDate() + '</div></div>';
+  }
+
+  for (var d = 1; d <= daysInMonth; d++) {
+    var ds      = viewYear + '-' + pad2(viewMonth + 1) + '-' + pad2(d);
+    var isToday = ds === TODAY;
+    var isSel   = ds === selectedDate;
+    var dayEvs  = evMap[ds] || [];
+    var cls     = (isToday ? 'today ' : '') + (isSel && !isToday ? 'selected ' : '');
+
+    var pills = dayEvs.slice(0, 3).map(function(e) {
+      return '<div class="ev-pill" style="background:' + (e.color||'#1F4E79') + ';">' +
+        TYPE_ICONS[e.type] + ' ' + e.title.slice(0, 12) + '</div>';
+    }).join('');
+
+    html += '<div class="cal-cell ' + cls + '" data-date="' + ds + '">' +
+      '<div class="cal-num">' + d + '</div>' + pills + '</div>';
+  }
+
+  // Fill remainder
+  var total = startDow + daysInMonth;
+  var rem   = total % 7 === 0 ? 0 : 7 - (total % 7);
+  for (var r = 1; r <= rem; r++) {
+    html += '<div class="cal-cell other-month"><div class="cal-num">' + r + '</div></div>';
+  }
+
+  var grid = document.getElementById('cal-grid');
+  grid.innerHTML = html;
+
+  // Attach click events
+  grid.querySelectorAll('.cal-cell[data-date]').forEach(function(cell) {
+    cell.addEventListener('click', function() {
+      selectedDate = cell.dataset.date;
+      renderCalendar();
+      renderDayView(selectedDate);
+    });
+  });
+}
+
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+function renderDayView(ds) {
+  var d = new Date(ds + 'T00:00:00');
+  document.getElementById('selected-title').textContent =
+    d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+
+  var dayEvs = events.filter(function(e){return e.date===ds;});
+  if (!dayEvs.length) {
+    document.getElementById('day-events').innerHTML =
+      '<div class="empty-state" style="padding:16px;">' +
+      '<span class="empty-icon" style="font-size:28px;">✨</span>' +
+      '<p class="empty-text">No events. <a href="#" onclick="document.getElementById(\'ev-date\').value=\''+ds+'\';document.getElementById(\'add-modal\').classList.add(\'active\')" style="color:var(--primary);font-weight:600;">Add one →</a></p></div>';
+    return;
+  }
+
+  document.getElementById('day-events').innerHTML = dayEvs.map(function(e) {
+    var priColor = PRI_COLORS[e.priority] || '#E8A838';
+    return '<div class="day-ev-item" style="background:rgba(0,0,0,0.02);border-color:' + (e.color||priColor) + '">' +
+      '<div style="font-size:20px;">' + (TYPE_ICONS[e.type]||'📌') + '</div>' +
+      '<div style="flex:1;">' +
+        '<div style="font-weight:600;font-size:14px;">' + e.title + '</div>' +
+        '<div style="font-size:12px;color:var(--text-muted);">' +
+          (e.type||'event') + ' · ' +
+          '<span style="color:' + (PRI_COLORS[e.priority]||'#E8A838') + ';font-weight:600;">' + (PRI_LABELS[e.priority]||'Medium') + ' Priority</span>' +
+          (e.notes ? ' · ' + e.notes : '') +
+        '</div>' +
+      '</div>' +
+      '<button onclick="deleteEvent(\'' + e.id + '\')" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:16px;padding:4px;">✕</button>' +
+      '</div>';
+  }).join('');
+}
+
+function renderUpcoming() {
+  var now   = new Date(); now.setHours(0,0,0,0);
+  var in14  = new Date(now); in14.setDate(now.getDate() + 14);
+
+  var list = events.filter(function(e) {
+    var d = new Date(e.date + 'T00:00:00');
+    return d >= now;
+  }).sort(function(a,b){return a.date.localeCompare(b.date);}).slice(0, 10);
+
+  if (!list.length) {
+    document.getElementById('upcoming-list').innerHTML =
+      '<p style="font-size:13px;color:var(--text-muted);">No upcoming events.</p>';
+    return;
+  }
+
+  document.getElementById('upcoming-list').innerHTML = list.map(function(e) {
+    var d    = new Date(e.date + 'T00:00:00');
+    var diff = Math.round((d - now) / 86400000);
+    var statusLabel = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : 'In ' + diff + ' days';
+    var urgCls = diff === 0 ? 'badge-danger' : diff <= 3 ? 'badge-warning' : diff <= 7 ? 'badge-primary' : 'badge-muted';
+    var priColor = PRI_COLORS[e.priority] || '#E8A838';
+    return '<div class="deadline-row">' +
+      '<div class="priority-dot" style="background:' + (e.color||priColor) + '"></div>' +
+      '<div style="font-size:20px;">' + (TYPE_ICONS[e.type]||'📌') + '</div>' +
+      '<div style="flex:1;">' +
+        '<div style="font-size:13px;font-weight:600;">' + e.title + '</div>' +
+        '<div style="font-size:11px;color:var(--text-muted);">' + e.date +
+        ' · <span style="color:' + priColor + ';font-weight:600;">' + (PRI_LABELS[e.priority]||'Medium') + '</span></div>' +
+      '</div>' +
+      '<span class="badge ' + urgCls + '">' + statusLabel + '</span>' +
+      '</div>';
+  }).join('');
+}
+
+document.getElementById('save-ev-btn').addEventListener('click', function() {
+  var title = document.getElementById('ev-title').value.trim();
+  var date  = document.getElementById('ev-date').value;
+  if (!title || !date) { showToast('Please fill in title and date','warning'); return; }
+  if (!uid && auth.currentUser && auth.currentUser.uid) uid = auth.currentUser.uid;
+  if (!uid) { showToast('Still signing in - wait a second and try again.', 'warning'); return; }
+
+  var btn = document.getElementById('save-ev-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  var ev = {
+    title:    title,
+    date:     date,
+    type:     document.getElementById('ev-type').value,
+    priority: document.getElementById('ev-priority').value,
+    color:    document.getElementById('ev-color').value,
+    notes:    document.getElementById('ev-notes').value,
+  };
+
+  var tempId = cfMirror.id();
+  var row = Object.assign({ id: tempId }, ev);
+  events.push(row);
+  events.sort(function(a,b){return a.date.localeCompare(b.date);});
+  cfMirror.write(uid, 'calendarEvents', events);
+  renderCalendar();
+  renderUpcoming();
+  document.getElementById('add-modal').classList.remove('active');
+  document.getElementById('ev-title').value = '';
+  document.getElementById('ev-notes').value = '';
+  if (selectedDate === date) renderDayView(date);
+
+  db.collection('users').doc(uid).collection('calendarEvents').add(ev)
+    .then(function(ref) {
+      row.id = ref.id;
+      cfMirror.write(uid, 'calendarEvents', events);
+      renderCalendar();
+      renderUpcoming();
+      if (selectedDate === date) renderDayView(date);
+      showToast('Event added! 📅','success');
+    })
+    .catch(function(e) {
+      showFirestoreError(e, 'Calendar cloud sync');
+      showToast('Event saved on this device for your account; cloud when rules allow.', 'warning');
+    })
+    .finally(function(){ btn.disabled=false; btn.textContent='Add to Calendar'; });
+});
+
+function deleteEvent(id) {
+  events = events.filter(function(e){return e.id!==id;});
+  cfMirror.write(uid, 'calendarEvents', events);
+  renderCalendar();
+  renderUpcoming();
+  if (selectedDate) renderDayView(selectedDate);
+  showToast('Event removed','success');
+  if (String(id).indexOf('lc_') === 0) return;
+  db.collection('users').doc(uid).collection('calendarEvents').doc(id).delete()
+    .catch(function(e) { showFirestoreError(e, 'Delete calendar event'); });
+}
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

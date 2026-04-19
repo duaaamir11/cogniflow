@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Insights</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+
+<!-- ── Doomscrolling interrupt overlay ─────────────────────── -->
+<div id="interrupt-overlay">
+  <div class="interrupt-card">
+    <span class="interrupt-emoji">📵</span>
+    <h2 class="interrupt-title">Welcome Back</h2>
+    <p class="interrupt-sub">You switched away from your study. Ready to refocus?</p>
+    <div class="interrupt-focus-msg">
+      <p id="interrupt-quote">"Focus is not about saying yes — it's about saying no to everything else."</p>
+      <span id="interrupt-author">— Steve Jobs</span>
+    </div>
+    <div class="interrupt-actions">
+      <button class="btn-interrupt-primary" onclick="dismissInterrupt()">✓ I'm ready to refocus</button>
+      <button class="btn-interrupt-ghost"   onclick="dismissInterrupt()">Dismiss</button>
+    </div>
+  </div>
+</div>
+
+<!-- Social research modal -->
+<div class="modal-backdrop" id="social-modal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal" style="max-width:500px;">
+    <h3 class="modal-title" id="sm-title">Platform Research</h3>
+    <div style="text-align:center;padding:16px;background:var(--danger-light);border-radius:var(--r-md);margin-bottom:16px;">
+      <div style="font-family:'DM Serif Display',serif;font-size:32px;color:var(--danger);" id="sm-stat">—</div>
+      <p style="font-size:13px;color:var(--text-sec);margin-top:4px;" id="sm-stat-label"></p>
+    </div>
+    <div style="font-size:16px;font-style:italic;color:var(--primary);padding:16px;background:var(--primary-xl);border-radius:var(--r-lg);border-left:4px solid var(--primary);margin-bottom:14px;" id="sm-quote"></div>
+    <p style="font-size:13px;color:var(--text-sec);line-height:1.65;margin-bottom:10px;" id="sm-body"></p>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-primary" style="flex:1;" onclick="document.getElementById('social-modal').classList.remove('active')">I'll focus instead 💪</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('social-modal').classList.remove('active')">Close</button>
+    </div>
+  </div>
+</div>
+
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link active" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <h1>Insights</h1>
+      <p>Personalised recommendations from your data, backed by academic research.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-title">🧠 Your Personalised Insights</div>
+      <div id="insights-list"><div class="spinner"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📵 Digital Distraction Research</div>
+      <p style="font-size:14px;color:var(--text-muted);margin-bottom:18px;">
+        Click any platform to see what the research says about its effect on focus and academic performance.
+      </p>
+      <div class="social-research-grid" id="social-grid"></div>
+    </div>
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script>
+var SOCIAL = [
+  { name:'Instagram',
+    cardBg:'linear-gradient(145deg, rgba(252, 175, 200, 0.42), rgba(244, 114, 182, 0.22))',
+    cardBorder:'rgba(219, 39, 119, 0.35)',
+    stat:'53 min', sl:'average daily Instagram session time',
+    q:'"Instagram is engineered to maximise the time you spend on it — at the cost of your attention span."',
+    body:'Studies show Instagram use is linked to decreased self-control, increased social anxiety, and significant academic time loss. The variable-reward mechanism (likes, new posts) triggers the same dopamine pathways as slot machines.' },
+  { name:'TikTok',
+    cardBg:'linear-gradient(145deg, rgba(15, 15, 15, 0.07), rgba(254, 44, 85, 0.2), rgba(105, 201, 208, 0.12))',
+    cardBorder:'rgba(254, 44, 85, 0.35)',
+    stat:'95 min', sl:'average daily TikTok usage — the highest of any platform',
+    q:'"Short-form video is rewiring your brain\'s attention span, making 25-minute study sessions feel impossible."',
+    body:'TikTok\'s algorithm is specifically optimised to keep you scrolling. Research links heavy use to shortened attention spans, increased ADHD-like symptoms, and reduced ability to focus on longer academic tasks.' },
+  { name:'X / Twitter',
+    cardBg:'rgba(29, 161, 242, 0.18)',
+    cardBorder:'rgba(29, 161, 242, 0.4)',
+    stat:'34 min', sl:'average daily session — with spikes during stressful periods',
+    q:'"Doomscrolling Twitter elevates cortisol — your stress hormone — which directly impairs memory formation."',
+    body:'The real-time, outrage-driven nature of Twitter creates compulsive checking behaviour. Studies show it significantly increases perceived stress and cognitive load, reducing academic performance.' },
+  { name:'YouTube',
+    cardBg:'linear-gradient(135deg, rgba(255, 0, 0, 0.16), rgba(196, 0, 0, 0.1))',
+    cardBorder:'rgba(220, 38, 38, 0.38)',
+    stat:'40%',   sl:'of study breaks turn into hour-long YouTube sessions',
+    q:'"YouTube autoplay is specifically designed so you never consciously decide to keep watching — you just do."',
+    body:'YouTube\'s recommendation algorithm is among the most sophisticated in the world. Even "educational" YouTube watching is largely passive — active recall beats passive video watching for exam performance 5:1.' },
+  { name:'Snapchat',
+    cardBg:'linear-gradient(180deg, rgba(255, 252, 0, 0.38), rgba(255, 235, 120, 0.28))',
+    cardBorder:'rgba(212, 175, 55, 0.45)',
+    stat:'4.3×',  sl:'more study interruptions per hour for heavy Snapchat users',
+    q:'"Snap streaks create artificial urgency that interrupts your study sessions multiple times per day."',
+    body:'The streak mechanic is a deliberate engagement trap. Research shows heavy users have significantly more study interruptions — and each one requires up to 23 minutes to fully recover from.' },
+  { name:'WhatsApp',
+    cardBg:'linear-gradient(135deg, rgba(37, 211, 102, 0.22), rgba(18, 140, 126, 0.14))',
+    cardBorder:'rgba(18, 140, 126, 0.4)',
+    stat:'23 min',sl:'average focus recovery time after a single notification',
+    q:'"You don\'t have to open WhatsApp to lose focus — just seeing a notification is enough to derail deep work."',
+    body:'Even notifications you don\'t act on consume cognitive resources. Simply having your phone visible (even face-down) reduces available working memory. Group chats create always-on social obligation.' },
+];
+
+// Render social cards immediately (no auth needed)
+var grid = document.getElementById('social-grid');
+SOCIAL.forEach(function(s, i) {
+  var card = document.createElement('div');
+  card.className = 'social-research-card';
+  card.style.background = s.cardBg;
+  card.style.borderColor = s.cardBorder;
+  card.innerHTML =
+    '<div class="social-research-name">' + s.name + '</div>' +
+    '<div class="social-research-sub">Tap to see the research →</div>';
+  card.addEventListener('click', function() {
+    document.getElementById('sm-title').textContent      = s.name + ' & your focus';
+    document.getElementById('sm-stat').textContent       = s.stat;
+    document.getElementById('sm-stat-label').textContent = s.sl;
+    document.getElementById('sm-quote').textContent      = s.q;
+    document.getElementById('sm-body').textContent       = s.body;
+    document.getElementById('social-modal').classList.add('active');
+  });
+  grid.appendChild(card);
+});
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+requireAuth(function(user) {
+  hydrateNavFromFirestore(user);
+
+  ensureDemoSessions(user.uid).then(function() {
+    return fetchSessionsNewestFirst(user.uid);
+  }).then(function(sessRows) {
+      var sessions = sessRows.map(function(d) {
+        var o = {};
+        for (var k in d) { if (k !== 'id') o[k] = d[k]; }
+        return o;
+      });
+      var insights = runAnalyticsEngine(sessions);
+      var list     = document.getElementById('insights-list');
+
+      if (!insights.length) {
+        list.innerHTML =
+          '<div class="empty-state"><span class="empty-icon">💡</span>' +
+          '<p class="empty-title">Not enough data yet</p>' +
+          '<p class="empty-text">Log at least 3 sessions to unlock your personalised insights.</p>' +
+          '<a href="log.html" class="btn btn-primary" style="margin-top:12px;">Log a Session</a></div>';
+        return;
+      }
+
+      list.innerHTML = '<div class="insights-list">' +
+        insights.map(function(ins) {
+          return '<div class="insight-item ' + ins.type + '">' +
+            '<div class="insight-icon">' + ins.icon + '</div>' +
+            '<div class="insight-content"><h4>' + ins.title + '</h4>' +
+            '<p>' + ins.body + '</p></div></div>';
+        }).join('') + '</div>';
+    })
+    .catch(function(e) {
+      console.error(e);
+      document.getElementById('insights-list').innerHTML =
+        '<div class="empty-state"><p class="empty-text">Could not load sessions.</p></div>';
+    });
+});
+</script>
+<script src="../js/_interrupt.js"></script>
+</body>
+</html>

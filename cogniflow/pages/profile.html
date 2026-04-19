@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CogniFlow — Profile</title>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body>
+
+<!-- Edit modal -->
+<div class="modal-backdrop" id="edit-modal" onclick="if(event.target===this)this.classList.remove('active')">
+  <div class="modal">
+    <h3 class="modal-title">Edit Profile</h3>
+    <div style="display:flex;flex-direction:column;gap:14px;">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="edit-name" placeholder="Your name">
+      </div>
+      <div class="form-group">
+        <label>Daily Study Goal (hours)</label>
+        <select id="edit-goal">
+          <option value="1">1 hour</option><option value="2">2 hours</option>
+          <option value="3">3 hours</option><option value="4">4 hours</option>
+          <option value="5">5 hours</option><option value="6">6 hours</option>
+          <option value="8">8 hours</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Screen Time Target (hours/day)</label>
+        <select id="edit-screen">
+          <option value="1">1 hour</option><option value="2">2 hours</option>
+          <option value="3">3 hours</option><option value="4">4 hours</option>
+          <option value="5">5 hours</option>
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px;">
+      <button class="btn btn-primary" style="flex:1;" id="save-edit-btn">Save Changes</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('edit-modal').classList.remove('active')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<nav class="navbar">
+  <a href="home.html" class="brand">
+    <img src="../images/CFlogo.png" alt="CogniFlow" class="brand-logo-img" onerror="this.style.display='none'">
+    <span class="brand-name">CogniFlow</span>
+  </a>
+  <div class="navbar-right">
+    <div class="nav-user"><div class="nav-avatar" id="nav-avatar">?</div><span id="nav-name">…</span></div>
+    <button class="btn btn-ghost btn-sm" id="logout-btn">Sign Out</button>
+  </div>
+</nav>
+
+<div class="app-layout">
+  <aside class="sidebar">
+    <p class="sidebar-label">Main</p>
+    <a class="nav-link" href="home.html"><span class="ni">🏠</span> Home</a>
+    <a class="nav-link" href="session.html"><span class="ni">⏱️</span> Study Session</a>
+    <a class="nav-link" href="log.html"><span class="ni">✏️</span> Log Session</a>
+    <p class="sidebar-label">Analytics</p>
+    <a class="nav-link" href="dashboard.html"><span class="ni">📊</span> Dashboard</a>
+    <a class="nav-link" href="insights.html"><span class="ni">💡</span> Insights</a>
+    <p class="sidebar-label">Planning</p>
+    <a class="nav-link" href="planner.html"><span class="ni">📅</span> Study Planner</a>
+    <a class="nav-link" href="calendar.html"><span class="ni">🗓️</span> Calendar</a>
+    <p class="sidebar-label">Personal</p>
+    <a class="nav-link active" href="profile.html"><span class="ni">👤</span> Profile</a>
+  </aside>
+
+  <main class="main-content">
+
+    <!-- Hero -->
+    <div class="profile-hero">
+      <div class="profile-avatar-large" id="profile-avatar">?</div>
+      <div class="profile-info" style="flex:1;">
+        <h2 id="profile-name">Loading…</h2>
+        <p id="profile-email" style="opacity:0.75;margin-top:2px;font-size:14px;"></p>
+        <div class="profile-streak">🔥 <span id="profile-streak">0</span> day streak &nbsp;·&nbsp; ⚡ <span id="profile-xp">0</span> XP total</div>
+      </div>
+      <button class="btn btn-ghost btn-sm"
+        style="background:rgba(255,255,255,0.15);color:white;border-color:rgba(255,255,255,0.3);flex-shrink:0;"
+        id="open-edit-btn">✏️ Edit Profile</button>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid" style="margin-bottom:24px;">
+      <div class="stat-card"><div class="stat-icon">📚</div><div class="stat-value" id="p-sessions">0</div><div class="stat-label">Sessions Logged</div></div>
+      <div class="stat-card green"><div class="stat-icon">⏱️</div><div class="stat-value" id="p-hours">0h</div><div class="stat-label">Total Study Time</div></div>
+      <div class="stat-card orange"><div class="stat-icon">⭐</div><div class="stat-value" id="p-focus">—</div><div class="stat-label">Avg Focus Score</div></div>
+      <div class="stat-card red"><div class="stat-icon">📱</div><div class="stat-value" id="p-distractions">0</div><div class="stat-label">Total Distractions</div></div>
+    </div>
+
+    <div class="grid-2">
+
+      <!-- Achievements -->
+      <div class="card">
+        <div class="card-title">🏅 Achievements</div>
+        <div class="achievements-grid" id="achievements-grid">
+          <div class="spinner"></div>
+        </div>
+      </div>
+
+      <!-- Goals + best subjects -->
+      <div class="card">
+        <div class="card-title">⚙️ Your Goals</div>
+
+        <div style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <span style="font-size:13px;font-weight:600;">Daily Study Goal</span>
+            <span style="font-size:13px;font-weight:700;color:var(--primary);" id="goal-label">4h</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill primary" id="goal-progress" style="width:0%"></div>
+          </div>
+          <p style="font-size:11px;color:var(--text-muted);margin-top:4px;" id="goal-sub">Loading today's progress…</p>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <span style="font-size:13px;font-weight:600;">Screen Time Target</span>
+            <span style="font-size:13px;font-weight:700;color:var(--danger);" id="screen-label">3h/day</span>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);">Track screen time in your phone's Digital Wellbeing or Screen Time settings and compare to your target.</p>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:16px;">
+          <div style="font-size:13px;font-weight:700;margin-bottom:10px;">📊 Focus by Subject</div>
+          <div id="best-subjects"><p style="font-size:13px;color:var(--text-muted);">No sessions yet.</p></div>
+        </div>
+      </div>
+
+      <!-- Focus breakdown -->
+      <div class="card">
+        <div class="card-title">🎯 Focus Score Breakdown</div>
+        <div id="focus-breakdown"><p style="font-size:13px;color:var(--text-muted);">No sessions yet.</p></div>
+      </div>
+
+      <!-- Sessions by day bar chart -->
+      <div class="card">
+        <div class="card-title">📈 Sessions by Day of Week</div>
+        <div id="day-bars"><div class="spinner"></div></div>
+        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+          <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Most productive time</div>
+          <div id="best-time" style="font-size:14px;color:var(--text-sec);">Loading…</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+<script src="../js/firebase-init.js"></script>
+<script>
+var uid = null;
+var userData = {};
+var DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var FULL_DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+
+document.getElementById('logout-btn').addEventListener('click', function() {
+  auth.signOut().then(function() { window.location.href = '../index.html'; });
+});
+
+document.getElementById('open-edit-btn').addEventListener('click', function() {
+  document.getElementById('edit-name').value   = userData.name || '';
+  document.getElementById('edit-goal').value   = userData.studyGoalHours || 4;
+  document.getElementById('edit-screen').value = userData.screenTimeTargetHours || 3;
+  document.getElementById('edit-modal').classList.add('active');
+});
+
+document.getElementById('save-edit-btn').addEventListener('click', function() {
+  var name = document.getElementById('edit-name').value.trim();
+  if (!name) { showToast('Please enter your name','warning'); return; }
+
+  var btn = document.getElementById('save-edit-btn');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  var updates = {
+    name:                  name,
+    studyGoalHours:        parseInt(document.getElementById('edit-goal').value),
+    screenTimeTargetHours: parseInt(document.getElementById('edit-screen').value),
+  };
+
+  db.collection('users').doc(uid).update(updates)
+    .then(function() {
+      Object.assign(userData, updates);
+      document.getElementById('profile-name').textContent  = name;
+      document.getElementById('profile-avatar').textContent = name[0].toUpperCase();
+      if (auth.currentUser) {
+        hydrateNavFromUserDoc(auth.currentUser, { exists: true, data: function () { return userData; } });
+      }
+      document.getElementById('edit-modal').classList.remove('active');
+      showToast('Profile updated! ✅','success');
+    })
+    .catch(function(e){ console.error(e); showToast('Error saving','error'); })
+    .finally(function(){ btn.disabled=false; btn.textContent='Save Changes'; });
+});
+
+requireAuth(function(user) {
+  uid = user.uid;
+
+  hydrateNavFromFirestore(user).then(function(snap) {
+    userData = snap && snap.exists ? snap.data() : {};
+    var name = userData.name || user.email.split('@')[0] || 'Student';
+
+    document.getElementById('profile-name').textContent    = name;
+    document.getElementById('profile-email').textContent   = user.email || '';
+    document.getElementById('profile-avatar').textContent  = name[0].toUpperCase();
+    document.getElementById('profile-streak').textContent  = userData.streakDays || 0;
+    document.getElementById('profile-xp').textContent      = (userData.totalXP || 0).toLocaleString();
+
+    var goalH = userData.studyGoalHours || 4;
+    document.getElementById('goal-label').textContent   = goalH + 'h';
+    document.getElementById('screen-label').textContent = (userData.screenTimeTargetHours || 3) + 'h/day';
+
+    ensureDemoSessions(uid).then(function() {
+      return fetchSessionsNewestFirst(uid);
+    }).then(function(sessions) {
+      renderProfile(sessions, goalH);
+    }).catch(function(e) {
+      console.error(e);
+      renderProfile([], goalH);
+    });
+  });
+});
+
+function renderProfile(sessions, goalH) {
+  var total = sessions.length;
+
+  if (!total) {
+    document.getElementById('achievements-grid').innerHTML =
+      '<p style="font-size:13px;color:var(--text-muted);grid-column:1/-1;">Log sessions to unlock achievements.</p>';
+    document.getElementById('focus-breakdown').innerHTML =
+      '<p style="font-size:13px;color:var(--text-muted);">No sessions yet.</p>';
+    document.getElementById('day-bars').innerHTML =
+      '<p style="font-size:13px;color:var(--text-muted);">No sessions yet.</p>';
+    document.getElementById('best-time').textContent = 'No data yet.';
+    document.getElementById('goal-sub').textContent  = '0h of ' + goalH + 'h today (0%)';
+    return;
+  }
+
+  var totalH = (sessions.reduce(function(s,x){return s+x.duration;},0)/60).toFixed(1);
+  var avgF   = (sessions.reduce(function(s,x){return s+x.focusScore;},0)/total).toFixed(1);
+  var totD   = sessions.reduce(function(s,x){return s+(x.distractionCount||0);},0);
+
+  document.getElementById('p-sessions').textContent     = total;
+  document.getElementById('p-hours').textContent        = totalH + 'h';
+  document.getElementById('p-focus').textContent        = avgF + '/5';
+  document.getElementById('p-distractions').textContent = totD;
+
+  // Today's progress
+  var todayStr = new Date().toDateString();
+  var todayMin = sessions.filter(function(s){
+    var d = cfTimestampToDate(s.timestamp);
+    return d && d.toDateString() === todayStr;
+  }).reduce(function(sum,s){return sum+s.duration;},0);
+  var pct = Math.min(Math.round(todayMin/goalH/60*100),100);
+  document.getElementById('goal-progress').style.width = pct+'%';
+  document.getElementById('goal-sub').textContent = (todayMin/60).toFixed(1)+'h of '+goalH+'h today ('+pct+'%)';
+
+  // Achievements
+  var achievements = calcAchievements(sessions, userData.streakDays || 0);
+  document.getElementById('achievements-grid').innerHTML = achievements.map(function(a){
+    return '<div class="achievement-card '+(a.unlocked?'unlocked':'locked')+'" title="'+a.desc+'">' +
+      '<div style="font-size:28px;margin-bottom:6px;">'+a.icon+'</div>' +
+      '<div style="font-size:12px;font-weight:700;color:'+(a.unlocked?'var(--text)':'var(--text-muted)')+';">'+a.name+'</div>' +
+      '<div style="font-size:10px;color:var(--text-muted);margin-top:2px;line-height:1.3;">'+a.desc+'</div>' +
+      (a.unlocked?'<div style="font-size:10px;color:var(--success);font-weight:700;margin-top:4px;">✓ Unlocked</div>':'') +
+      '</div>';
+  }).join('');
+
+  // Focus by subject
+  var subjMap = {};
+  sessions.forEach(function(s){
+    if(!subjMap[s.subject]) subjMap[s.subject]={sum:0,cnt:0};
+    subjMap[s.subject].sum+=s.focusScore; subjMap[s.subject].cnt++;
+  });
+  var subjList = Object.entries(subjMap)
+    .map(function(e){return {name:e[0], avg:e[1].sum/e[1].cnt};})
+    .sort(function(a,b){return b.avg-a.avg;}).slice(0,5);
+  document.getElementById('best-subjects').innerHTML = subjList.map(function(s){
+    return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">' +
+      '<div style="flex:1;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+s.name+'</div>' +
+      '<div style="width:80px;background:var(--border);border-radius:4px;height:6px;overflow:hidden;">' +
+        '<div style="height:100%;width:'+Math.round(s.avg/5*100)+'%;background:var(--primary);border-radius:4px;"></div></div>' +
+      '<div style="font-size:12px;font-weight:700;color:var(--primary);width:28px;text-align:right;">'+s.avg.toFixed(1)+'</div>' +
+      '</div>';
+  }).join('');
+
+  // Focus breakdown
+  var buckets = [
+    { label:'5 ⭐⭐⭐⭐⭐', color:'var(--success)',  count:0 },
+    { label:'4 ⭐⭐⭐⭐',   color:'var(--primary)',  count:0 },
+    { label:'3 ⭐⭐⭐',     color:'var(--warning)',  count:0 },
+    { label:'1–2 ⭐',      color:'var(--danger)',   count:0 },
+  ];
+  sessions.forEach(function(s){
+    if(s.focusScore===5)       buckets[0].count++;
+    else if(s.focusScore===4)  buckets[1].count++;
+    else if(s.focusScore===3)  buckets[2].count++;
+    else                       buckets[3].count++;
+  });
+  document.getElementById('focus-breakdown').innerHTML = buckets.map(function(b){
+    var pct = total ? Math.round(b.count/total*100) : 0;
+    return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">' +
+      '<div style="width:72px;font-size:12px;font-weight:600;color:var(--text-sec);">'+b.label+'</div>' +
+      '<div style="flex:1;background:var(--border);border-radius:4px;height:8px;overflow:hidden;">' +
+        '<div style="height:100%;width:'+pct+'%;background:'+b.color+';border-radius:4px;transition:width 0.6s;"></div></div>' +
+      '<div style="width:26px;font-size:12px;color:var(--text-muted);text-align:right;">'+b.count+'</div>' +
+      '</div>';
+  }).join('');
+
+  // Day bars
+  var dayMap = {};
+  FULL_DAYS.forEach(function(d){dayMap[d]=0;});
+  sessions.forEach(function(s){if(s.dayOfWeek)dayMap[s.dayOfWeek]=(dayMap[s.dayOfWeek]||0)+1;});
+  var maxDay = Math.max.apply(null, FULL_DAYS.map(function(d){return dayMap[d];}));
+  if(!maxDay) maxDay=1;
+  document.getElementById('day-bars').innerHTML =
+    '<div style="display:flex;gap:6px;align-items:flex-end;height:56px;">' +
+    FULL_DAYS.map(function(d,i){
+      var h = Math.round(dayMap[d]/maxDay*52)+4;
+      return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;">' +
+        '<div style="width:100%;height:'+h+'px;background:var(--primary);border-radius:4px 4px 0 0;opacity:0.75;min-height:4px;transition:height 0.6s;"></div>' +
+        '<div style="font-size:10px;color:var(--text-muted);font-weight:600;">'+DAYS[i]+'</div>' +
+        '</div>';
+    }).join('') + '</div>';
+
+  // Most productive time
+  var timeMap={morning:0,afternoon:0,evening:0,night:0};
+  sessions.forEach(function(s){if(s.timeOfDay&&timeMap[s.timeOfDay]!==undefined)timeMap[s.timeOfDay]++;});
+  var bestTime = Object.entries(timeMap).sort(function(a,b){return b[1]-a[1];})[0];
+  var timeIcons = {morning:'🌅',afternoon:'☀️',evening:'🌙',night:'🦉'};
+  document.getElementById('best-time').innerHTML = bestTime && bestTime[1]>0
+    ? timeIcons[bestTime[0]]+' <strong>'+bestTime[0].charAt(0).toUpperCase()+bestTime[0].slice(1)+'</strong> ('+bestTime[1]+' sessions)'
+    : 'Not enough data yet.';
+}
+</script>
+</body>
+</html>
